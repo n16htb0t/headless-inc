@@ -1107,6 +1107,8 @@ class Orchestrator:
             cmd = self.policy.get("integration", {}).get("command")
             if cmd:
                 cmd = self.layout.expand(cmd)
+                # shell=True is deliberate: the command comes from the owner's policy.toml (trusted config),
+                # never from agent output, and owners write it as a shell line (e.g. "make test && make lint").
                 p = subprocess.run(cmd, shell=True, cwd=wt, capture_output=True, text=True, timeout=1800)
                 if p.returncode != 0:
                     tail = (p.stdout + p.stderr)[-2000:]

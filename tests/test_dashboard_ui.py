@@ -197,3 +197,24 @@ def test_html_has_no_external_resources():
     html = server.HTML_PATH.read_text()
     assert not re.search(r"""(src|href)=["']https?://""", html)
     assert "@import" not in html
+
+
+def test_post_body_is_bounded(dash):
+    """Oversized or malformed Content-Length is refused before the body is read."""
+    import http.client
+    _, base, token = dash
+    host, port = base.removeprefix("http://").split(":")
+    for length, want in (("999999999", 413), ("-1", 413), ("abc", 400)):
+        c = http.client.HTTPConnection(host, int(port), timeout=5)
+        c.putrequest("POST", "/api/directive")
+        c.putheader("X-Orch-Token", token)
+        c.putheader("Content-Length", length)
+        c.endheaders()
+        assert c.getresponse().status == want, length
+        c.close()
+
+
+def test_notifier_refuses_non_web_urls(tmp_path):
+    from orchestrator.human.notify import Notifier
+    n = Notifier({"notify": {"url": f"file://{tmp_path}/x", "kind": "webhook"}})
+    assert n.send("question", "t") is False

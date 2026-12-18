@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, urlparse
 
 HTML_PATH = Path(__file__).parent / "index.html"
 MAX_BLOB = 300 * 1024          # cap for /api/file and /api/diff payloads
+MAX_POST = 64 * 1024           # cap for POST bodies (answers, directives, notes are small)
 SYSTEM_DOCS = {"BOARD.md", "HISTORY.md", "README.md"}   # orchestrator-generated department files (not deliverables)
 LIGHT_TASK = ("id", "title", "department", "kind", "agent", "parent_id", "milestone", "stage", "status", "priority",
               "risk", "attempts", "depends_on", "updated_at")
@@ -673,7 +674,13 @@ def make_server(orch, host: str = "127.0.0.1", port: int = 8765) -> tuple[Thread
                 return self._send(403, {"error": "bad host"})
             if not secrets.compare_digest(self.headers.get("X-Orch-Token") or "", token):
                 return self._send(403, {"error": "bad token"})
-            n = int(self.headers.get("Content-Length") or 0)
+            # Bound the body: a negative length would read to EOF (hang), a huge one would exhaust memory.
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                return self._send(400, {"error": "bad content-length"})
+            if not 0 <= n <= MAX_POST:
+                return self._send(413, {"error": "body too large"})
             try:
                 body = json.loads(self.rfile.read(n) or b"{}")
                 if not isinstance(body, dict):

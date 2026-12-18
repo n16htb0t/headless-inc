@@ -15,7 +15,7 @@ Designs its own team · up to 19 departments · ~190 named AI agents · real qua
 ![Stars](https://img.shields.io/github/stars/n16htb0t/headless-inc?style=social)
 
 [What happens](#-what-actually-happens-when-you-run-it) · [Quickstart](#-quickstart) · [Why this one](#-why-headless-inc) ·
-[Features](#-what-you-get) · [Skills](#-skills-built-in-and-your-own) · [Questions](#-questions-people-ask)
+[Features](#-what-you-get) · [Skills](#-skills-built-in-and-your-own) · [Security](#-security-model) · [Questions](#-questions-people-ask)
 
 </div>
 
@@ -303,6 +303,30 @@ Each project keeps its config in its own repo:
 - [Skills](docs/SKILLS.md): adding and assigning skills
 - [User stories with status](docs/USER_STORIES.md)
 - [Competitive analysis](docs/COMPETITIVE_ANALYSIS.md)
+
+## 🔒 Security model
+
+AI agents write code, so the orchestrator treats every agent as untrusted. These defenses are in the code today:
+
+| Layer | What it stops |
+|---|---|
+| **Ownership permissions** | An agent can only change files its department owns. Writes outside its paths are caught in the diff and the work is rejected. |
+| **OS sandbox** (Linux + bubblewrap) | Agents see `/` read-only with a private `/tmp`. Only the task worktree is writable. `~/.ssh`, cloud credentials and tokens are **hidden**, not just read-only. |
+| **Command allowlist** | Agent shell commands must match allowed prefixes (`[agent_bash_allow]`). Command substitution, redirection, multi-line scripts and unknown operators are refused. |
+| **Path guards** | File tools resolve symlinks and refuse anything outside the repo or inside `.git`. The dashboard refuses absolute paths and `..`. |
+| **Separation of duties** | Reviewers can't edit what they review, and nobody approves their own work. A tamper check between gating and merge catches changes made after approval. |
+| **Dashboard** | Listens on `127.0.0.1` only. Every action needs a per-session random token (CSRF), foreign `Host` headers are refused (DNS rebinding), request bodies are size-capped, and pages carry a strict CSP. |
+| **Human gates** | Risky paths (auth, secrets, crypto, permissions) get a security review. Releases and owner decisions wait for you. |
+
+**What you should do:**
+
+- Run on **Linux with bubblewrap** for the full sandbox. On macOS and Windows only diff-based enforcement applies.
+- Keep `policy.toml` under your control. Its commands (like `[integration].command`) run as you, in a shell.
+- Use a **private** ntfy topic or webhook URL. Anyone who knows it can read your notifications.
+- Never expose the dashboard port to a network. It has no per-user login.
+
+Found a vulnerability? Please report it privately through GitHub's
+[security advisories](https://github.com/n16htb0t/headless-inc/security/advisories/new), not in a public issue.
 
 ## ⚠️ Known limits
 

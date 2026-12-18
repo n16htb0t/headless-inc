@@ -26,6 +26,9 @@ class Notifier:
         self.sent.append((event, title, text))
         if not self.url or event not in self.events:
             return False
+        # urllib also opens file:// and ftp:// URLs; a notification must only ever go out over the web.
+        if not self.url.lower().startswith(("https://", "http://")):
+            return False
         body = f"{text}\n{link}".strip()
         try:
             if self.kind == "ntfy":
